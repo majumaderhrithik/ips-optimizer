@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>⚡ Smart IPS Load Optimizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080c14;--bg-card:#0d1520;--border:rgba(99,179,237,0.12);
+  --green:#4ade80;--yellow:#facc15;--blue:#38bdf8;
+  --muted:#64748b;--text:#e2e8f0;
+}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(74,222,128,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(74,222,128,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(74,222,128,.06) 0%,transparent 70%);top:-100px;right:-100px;pointer-events:none;z-index:0}
+.z1{position:relative;z-index:1}
+
+/* Header */
+header{border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(8,12,20,.9);backdrop-filter:blur(12px);z-index:100}
+.hinner{max-width:1100px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between}
+.logo-box{display:flex;align-items:center;gap:12px}
+.logo-icon{width:40px;height:40px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.3);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;animation:glow 2s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 12px rgba(74,222,128,.2)}50%{box-shadow:0 0 28px rgba(74,222,128,.45)}}
+.logo-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:var(--green);line-height:1.2}
+.logo-sub{font-size:11px;color:var(--muted)}
+.live-load{display:flex;align-items:center;gap:8px;background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.2);border-radius:12px;padding:8px 16px}
+.live-label{font-size:11px;color:var(--muted)}
+.live-val{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--green);font-size:18px}
+
+/* Main layout */
+main{max-width:1100px;margin:0 auto;padding:28px 20px;display:grid;grid-template-columns:1fr 400px;gap:28px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+
+/* Section label */
+.sec-label{font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--muted);margin-bottom:14px}
+
+/* Card */
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:16px;overflow:hidden;transition:border-color .3s,box-shadow .3s}
+.card:hover{border-color:rgba(74,222,128,.18);box-shadow:0 0 20px rgba(74,222,128,.12)}
+.cp{padding:20px}
+
+/* Preset buttons */
+.presets-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:600px){.presets-grid{grid-template-columns:repeat(2,1fr)}}
+.preset-btn{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;color:var(--text);padding:10px 12px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;text-align:left;transition:all .2s}
+.preset-btn:hover,.preset-btn.active{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.4);color:var(--green)}
+.preset-name{font-weight:600;font-size:13px}
+.preset-desc{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.3}
+
+/* Device grid */
+.device-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+@media(max-width:600px){.device-grid{grid-template-columns:repeat(2,1fr)}}
+.device-card{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:14px;transition:all .25s;cursor:default}
+.device-card.active{border-color:rgba(74,222,128,.35);box-shadow:0 0 14px rgba(74,222,128,.1)}
+.dev-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.dev-icon-name{display:flex;align-items:center;gap:8px}
+.dev-icon{font-size:22px}
+.dev-name{font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:600;line-height:1.2}
+.dev-name.on{color:var(--green)}
+.dev-watts-label{font-size:11px;color:var(--muted)}
+.badge{background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.3);color:var(--green);border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.stepper{display:flex;align-items:center;gap:6px;justify-content:center}
+.step-btn{width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:var(--text);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;user-select:none;flex-shrink:0}
+.step-btn:hover{background:rgba(74,222,128,.15);border-color:var(--green);color:var(--green)}
+.step-btn:disabled{opacity:.3;cursor:not-allowed}
+.num-input{background:rgba(255,255,255,.05);border:1px solid rgba(99,179,237,.15);border-radius:8px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;text-align:center;width:54px;padding:6px 0;outline:none;-moz-appearance:textfield}
+.num-input::-webkit-outer-spin-button,.num-input::-webkit-inner-spin-button{-webkit-appearance:none}
+.num-input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,.12)}
+
+/* Battery config */
+.volt-row{display:flex;gap:8px;margin-bottom:20px}
+.volt-btn{padding:10px 22px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;font-family:'JetBrains Mono',monospace;font-weight:600;font-size:14px;transition:all .2s}
+.volt-btn.active{background:rgba(250,204,21,.1);border-color:rgba(250,204,21,.5);color:var(--yellow);box-shadow:0 0 12px rgba(250,204,21,.15)}
+.field-label{font-size:13px;color:var(--text);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.field-val{font-family:'JetBrains Mono',monospace;color:var(--green);font-weight:700}
+input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.1);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--green);box-shadow:0 0 8px rgba(74,222,128,.5)}
+.range-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+.opt-inputs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+@media(max-width:480px){.opt-inputs{grid-template-columns:1fr}}
+.opt-input{background:rgba(255,255,255,.04);border:1px solid rgba(99,179,237,.15);border-radius:10px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:15px;padding:10px 14px;width:100%;outline:none;transition:border-color .2s}
+.opt-input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,.1)}
+.opt-hint{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* Buttons */
+.calc-btn{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;border-radius:14px;padding:15px 36px;font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 20px rgba(34,197,94,.35);transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden;flex:1}
+.calc-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.15),transparent 60%);border-radius:14px}
+.calc-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 30px rgba(34,197,94,.45)}
+.calc-btn:disabled{opacity:.4;cursor:not-allowed}
+.reset-btn{padding:15px 24px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:var(--muted);cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:14px;transition:all .2s}
+.reset-btn:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.action-row{display:flex;gap:10px;margin-top:4px}
+.error-box{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:12px;padding:14px 16px;color:#fca5a5;font-family:'JetBrains Mono',monospace;font-size:12px;margin-top:8px}
+
+/* Results */
+.results-wrap{display:flex;flex-direction:column;gap:16px;animation:fadeUp .5s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.res-header{display:flex;align-items:center;justify-content:space-between}
+.res-title{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;color:var(--green)}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat-block{background:linear-gradient(135deg,rgba(74,222,128,.07),rgba(56,189,248,.05));border:1px solid rgba(74,222,128,.2);border-radius:14px;padding:16px 20px;position:relative;overflow:hidden}
+.stat-block::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(74,222,128,.5),transparent)}
+.stat-block.yellow{background:linear-gradient(135deg,rgba(250,204,21,.07),rgba(250,204,21,.03));border-color:rgba(250,204,21,.3)}
+.stat-block.yellow::before{background:linear-gradient(90deg,transparent,rgba(250,204,21,.5),transparent)}
+.stat-label{font-size:10px;font-weight:600;letter-spacing:.07em;color:var(--muted);margin-bottom:6px;font-family:'Space Grotesk',sans-serif}
+.stat-val{font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:700;color:var(--green);line-height:1}
+.stat-val.yellow{color:var(--yellow)}
+.stat-unit{font-size:12px;color:var(--muted);margin-left:4px;font-weight:400;font-size:14px}
+.stat-note{font-size:10px;color:var(--muted);margin-top:4px}
+
+/* Ah recommendations */
+.ah-row{display:flex;align-items:center;gap:12px;padding:6px 0}
+.ah-hours{font-size:13px;color:var(--muted);width:60px;flex-shrink:0}
+.ah-bar-wrap{flex:1;height:6px;background:rgba(255,255,255,.07);border-radius:3px;overflow:hidden}
+.ah-bar{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),var(--blue));transition:width .8s cubic-bezier(.4,0,.2,1)}
+.ah-val{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--green);font-size:14px;width:70px;text-align:right;flex-shrink:0}
+
+/* Chart canvas */
+canvas{max-height:200px}
+
+/* Placeholder */
+.placeholder{padding:40px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
+.ph-icon{width:80px;height:80px;background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.15);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:36px;animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.03)}}
+.ph-title{font-family:'Space Grotesk',sans-serif;font-size:17px;font-weight:700}
+.ph-desc{font-size:13px;color:var(--muted);max-width:240px;line-height:1.6}
+.tips{background:rgba(56,189,248,.05);border:1px solid rgba(56,189,248,.15);border-radius:12px;padding:14px 16px;text-align:left;width:100%}
+.tips-title{color:var(--blue);font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:700;letter-spacing:.06em;margin-bottom:8px}
+.tip{font-size:12px;color:var(--muted);line-height:1.8}
+
+/* Spinner */
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* sticky right col */
+.right-col{position:sticky;top:76px;align-self:start}
+@media(max-width:860px){.right-col{position:static}}
+
+/* Table */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding-bottom:8px;border-bottom:1px solid var(--border);font-family:'Space Grotesk',sans-serif;font-size:10px;font-weight:600;letter-spacing:.07em;color:var(--muted)}
+td{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04);color:var(--text)}
+.td-green{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--green)}
+.td-muted{font-family:'JetBrains Mono',monospace;color:var(--muted)}
+.td-yellow{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--yellow)}
+
+footer{text-align:center;padding:28px 20px;font-size:12px;color:var(--muted);border-top:1px solid var(--border);margin-top:20px}
+</style>
+</head>
+<body>
+<div class="z1">
+
+<!-- Header -->
+<header>
+  <div class="hinner">
+    <div class="logo-box">
+      <div class="logo-icon">⚡</div>
+      <div>
+        <div class="logo-title">Smart IPS Optimizer</div>
+        <div class="logo-sub">Household Power Backup Calculator</div>
+      </div>
+    </div>
+    <div class="live-load" id="liveLoadBadge" style="display:none">
+      <span class="live-label">Live Load</span>
+      <span class="live-val" id="liveLoadVal">0W</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT COLUMN -->
+  <div style="display:flex;flex-direction:column;gap:20px">
+
+    <!-- Presets -->
+    <div class="card cp">
+      <div class="sec-label">QUICK PRESETS</div>
+      <div class="presets-grid">
+        <button class="preset-btn" onclick="applyPreset('small')">
+          <div class="preset-name">🏠 Small Home</div>
+          <div class="preset-desc">1–2 rooms, essentials</div>
+        </button>
+        <button class="preset-btn" onclick="applyPreset('medium')">
+          <div class="preset-name">🏡 Medium Home</div>
+          <div class="preset-desc">3–4 rooms, family</div>
+        </button>
+        <button class="preset-btn" onclick="applyPreset('large')">
+          <div class="preset-name">🏘️ Large Home</div>
+          <div class="preset-desc">5+ rooms, full house</div>
+        </button>
+        <button class="preset-btn" onclick="applyPreset('office')">
+          <div class="preset-name">🏢 Office</div>
+          <div class="preset-desc">Workstations setup</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Devices -->
+    <div>
+      <div class="sec-label">SELECT YOUR DEVICES</div>
+      <div class="device-grid" id="deviceGrid"></div>
+    </div>
+
+    <!-- Battery Config -->
+    <div class="card cp">
+      <div class="sec-label">BATTERY CONFIGURATION</div>
+
+      <div style="margin-bottom:16px">
+        <div class="field-label" style="margin-bottom:8px">Battery Voltage</div>
+        <div class="volt-row">
+          <button class="volt-btn active" id="v12" onclick="setVoltage(12)">12V</button>
+          <button class="volt-btn" id="v24" onclick="setVoltage(24)">24V</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:20px">
+        <div class="field-label">
+          Inverter Efficiency
+          <span class="field-val" id="effVal">80%</span>
+        </div>
+        <input type="range" min="50" max="100" step="5" value="80" oninput="setEff(this.value)"/>
+        <div class="range-labels"><span>50% (aged)</span><span>80% (default)</span><span>100% (ideal)</span></div>
+      </div>
+
+      <div class="opt-inputs">
+        <div>
+          <div class="field-label">Battery Capacity (Ah) <span style="color:var(--muted);font-size:11px">optional</span></div>
+          <input class="opt-input" type="number" id="capAh" placeholder="e.g. 100" min="20" max="2000"/>
+          <div class="opt-hint">→ calculates backup time</div>
+        </div>
+        <div>
+          <div class="field-label">Desired Backup (hours) <span style="color:var(--muted);font-size:11px">optional</span></div>
+          <input class="opt-input" type="number" id="desHours" placeholder="e.g. 8" min="0.5" max="24" step="0.5"/>
+          <div class="opt-hint">→ recommends Ah needed</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="errorBox" class="error-box" style="display:none"></div>
+
+    <div class="action-row">
+      <button class="calc-btn" id="calcBtn" onclick="runCalculation()">⚡ Calculate Backup</button>
+      <button class="reset-btn" onclick="resetAll()">Reset</button>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div class="right-col">
+    <div id="resultArea">
+      <!-- Placeholder -->
+      <div class="card placeholder" id="placeholder">
+        <div class="ph-icon">🔋</div>
+        <div class="ph-title">Ready to Calculate</div>
+        <div class="ph-desc">Add your devices, configure battery settings, then hit <span style="color:var(--green)">Calculate Backup</span>.</div>
+        <div class="tips">
+          <div class="tips-title">💡 TIPS</div>
+          <div class="tip">• Use presets to quickly fill common setups</div>
+          <div class="tip">• Enter your battery Ah to get exact backup hours</div>
+          <div class="tip">• ML model adjusts for aging, temperature &amp; load</div>
+          <div class="tip">• Recommendations shown for 4h, 8h &amp; 12h</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="z1">
+  Smart IPS Load Optimizer &nbsp;•&nbsp; Built for Bangladesh power backup &nbsp;•&nbsp;
+  <span style="color:var(--green)">FastAPI + Next.js</span>
+</footer>
+
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+const DEVICES = [
+  {type:'fan',         label:'Ceiling Fan',    icon:'🌀', watts:75},
+  {type:'air_cooler',  label:'Air Cooler',     icon:'❄️', watts:180},
+  {type:'light',       label:'LED Light',      icon:'💡', watts:15},
+  {type:'tv',          label:'LED TV (32")',   icon:'📺', watts:80},
+  {type:'refrigerator',label:'Refrigerator',   icon:'🧊', watts:150},
+  {type:'computer',    label:'Computer',       icon:'💻', watts:120},
+  {type:'router',      label:'WiFi Router',    icon:'📡', watts:10},
+  {type:'phone_charger',label:'Phone Charger', icon:'🔌', watts:10},
+  {type:'water_pump',  label:'Water Pump',     icon:'💧', watts:300},
+];
+
+const PRESETS = {
+  small:  {fan:2, light:4, tv:1, router:1, phone_charger:2},
+  medium: {fan:4, light:8, tv:2, router:1, phone_charger:3, computer:1},
+  large:  {fan:6, light:12, tv:3, router:1, phone_charger:4, computer:2, refrigerator:1},
+  office: {fan:4, light:10, computer:5, router:2, phone_charger:5},
+};
+
+let counts = {};
+let voltage = 12;
+let efficiency = 0.80;
+let barChart = null;
+let activePreset = null;
+
+DEVICES.forEach(d => counts[d.type] = 0);
+
+// ─── Build Device Grid ────────────────────────────────────────────────────────
+function buildGrid() {
+  const grid = document.getElementById('deviceGrid');
+  grid.innerHTML = DEVICES.map(d => `
+    <div class="device-card" id="dc_${d.type}">
+      <div class="dev-top">
+        <div class="dev-icon-name">
+          <span class="dev-icon">${d.icon}</span>
+          <div>
+            <div class="dev-name" id="dn_${d.type}">${d.label}</div>
+            <div class="dev-watts-label">${d.watts}W each</div>
+          </div>
+        </div>
+        <span class="badge" id="badge_${d.type}" style="display:none">0W</span>
+      </div>
+      <div class="stepper">
+        <button class="step-btn" onclick="adj('${d.type}',-1)">−</button>
+        <input class="num-input" type="number" id="inp_${d.type}" value="0" min="0" max="20"
+               oninput="setCount('${d.type}',+this.value)"/>
+        <button class="step-btn" onclick="adj('${d.type}',1)">+</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function adj(type, delta) {
+  setCount(type, Math.max(0, Math.min(20, counts[type] + delta)));
+}
+
+function setCount(type, val) {
+  if (isNaN(val) || val < 0) val = 0;
+  if (val > 20) val = 20;
+  counts[type] = val;
+  activePreset = null;
+  updateDeviceCard(type);
+  updateLiveLoad();
+  clearError();
+}
+
+function updateDeviceCard(type) {
+  const d = DEVICES.find(x => x.type === type);
+  const c = counts[type];
+  const card = document.getElementById('dc_' + type);
+  const badge = document.getElementById('badge_' + type);
+  const inp = document.getElementById('inp_' + type);
+  const dn = document.getElementById('dn_' + type);
+  if (!card) return;
+  inp.value = c;
+  if (c > 0) {
+    card.classList.add('active');
+    badge.style.display = '';
+    badge.textContent = (d.watts * c) + 'W';
+    dn.classList.add('on');
+  } else {
+    card.classList.remove('active');
+    badge.style.display = 'none';
+    dn.classList.remove('on');
+  }
+}
+
+function updateLiveLoad() {
+  const total = DEVICES.reduce((s,d) => s + counts[d.type]*d.watts, 0);
+  const badge = document.getElementById('liveLoadBadge');
+  const val = document.getElementById('liveLoadVal');
+  if (total > 0) { badge.style.display=''; val.textContent = total + 'W'; }
+  else { badge.style.display = 'none'; }
+}
+
+// ─── Config ───────────────────────────────────────────────────────────────────
+function setVoltage(v) {
+  voltage = v;
+  document.getElementById('v12').classList.toggle('active', v===12);
+  document.getElementById('v24').classList.toggle('active', v===24);
+}
+
+function setEff(val) {
+  efficiency = val / 100;
+  document.getElementById('effVal').textContent = val + '%';
+}
+
+// ─── Presets ─────────────────────────────────────────────────────────────────
+function applyPreset(id) {
+  DEVICES.forEach(d => counts[d.type] = 0);
+  const p = PRESETS[id];
+  Object.entries(p).forEach(([k,v]) => { if (counts[k]!==undefined) counts[k]=v; });
+  DEVICES.forEach(d => updateDeviceCard(d.type));
+  updateLiveLoad();
+  activePreset = id;
+  document.querySelectorAll('.preset-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['small','medium','large','office'][i] === id);
+  });
+  clearError();
+}
+
+// ─── Calculation (local, mirrors backend formulas) ────────────────────────────
+function calcBackupTime(watts, ah, volt, eff) {
+  return Math.round(((ah * volt * eff) / watts) * 100) / 100;
+}
+function calcRequiredAh(watts, hours, volt, eff) {
+  return Math.ceil((watts * hours) / (volt * eff));
+}
+function mlAdjust(backupHours, totalWatts, volt) {
+  const aging = 0.90, temp = 0.95;
+  const amps = totalWatts / volt;
+  const peukert = amps > 20 ? 0.93 : amps > 10 ? 0.97 : 1.0;
+  return Math.round(backupHours * aging * temp * peukert * 100) / 100;
+}
+
+function runCalculation() {
+  clearError();
+  const devices = DEVICES.filter(d => counts[d.type] > 0);
+  if (devices.length === 0) { showError('Please add at least one device.'); return; }
+
+  const totalLoad = devices.reduce((s, d) => s + counts[d.type] * d.watts, 0);
+  const capAh = parseFloat(document.getElementById('capAh').value) || null;
+  const desHours = parseFloat(document.getElementById('desHours').value) || null;
+
+  const rec4  = calcRequiredAh(totalLoad, 4,  voltage, efficiency);
+  const rec8  = calcRequiredAh(totalLoad, 8,  voltage, efficiency);
+  const rec12 = calcRequiredAh(totalLoad, 12, voltage, efficiency);
+
+  let backupTime = null, mlAdjusted = null, requiredAh = null;
+  if (capAh) {
+    backupTime = calcBackupTime(totalLoad, capAh, voltage, efficiency);
+    mlAdjusted = mlAdjust(backupTime, totalLoad, voltage);
+  }
+  if (desHours) {
+    requiredAh = calcRequiredAh(totalLoad, desHours, voltage, efficiency);
+  }
+
+  const breakdown = devices.map(d => ({
+    type: d.type, label: d.label,
+    count: counts[d.type], watts: d.watts,
+    total: counts[d.type] * d.watts,
+  }));
+
+  renderResults({
+    totalLoad, breakdown, voltage, efficiency,
+    rec4, rec8, rec12,
+    backupTime, mlAdjusted, requiredAh,
+    capAh, desHours,
+  });
+}
+
+function renderResults(r) {
+  const ra = document.getElementById('resultArea');
+
+  // Build stats HTML
+  let statsHtml = `
+    <div class="stats-grid">
+      <div class="stat-block">
+        <div class="stat-label">TOTAL LOAD</div>
+        <div><span class="stat-val">${r.totalLoad}</span><span class="stat-unit">W</span></div>
+      </div>
+      <div class="stat-block">
+        <div class="stat-label">BATTERY VOLTAGE</div>
+        <div><span class="stat-val">${r.voltage}</span><span class="stat-unit">V</span></div>
+      </div>
+  `;
+
+  if (r.backupTime !== null) {
+    statsHtml += `
+      <div class="stat-block yellow">
+        <div class="stat-label">ESTIMATED BACKUP</div>
+        <div><span class="stat-val yellow">${r.backupTime}</span><span class="stat-unit">h</span></div>
+        <div class="stat-note">Based on ${r.capAh}Ah battery</div>
+      </div>
+    `;
+    if (r.mlAdjusted !== null) {
+      statsHtml += `
+        <div class="stat-block">
+          <div class="stat-label">ML-ADJUSTED BACKUP</div>
+          <div><span class="stat-val">${r.mlAdjusted}</span><span class="stat-unit">h</span></div>
+          <div class="stat-note">Aging + temp + Peukert effect</div>
+        </div>
+      `;
+    }
+  }
+  if (r.requiredAh !== null) {
+    statsHtml += `
+      <div class="stat-block yellow">
+        <div class="stat-label">REQUIRED BATTERY</div>
+        <div><span class="stat-val yellow">${r.requiredAh}</span><span class="stat-unit">Ah</span></div>
+        <div class="stat-note">For ${r.desHours}h backup target</div>
+      </div>
+    `;
+  }
+  statsHtml += `</div>`;
+
+  // Ah recommendations
+  const maxAh = r.rec12;
+  const ahHtml = `
+    <div class="card cp">
+      <div class="sec-label">BATTERY RECOMMENDATIONS</div>
+      ${[[4,r.rec4],[8,r.rec8],[12,r.rec12]].map(([h,ah]) => `
+        <div class="ah-row">
+          <span class="ah-hours">${h}h backup</span>
+          <div class="ah-bar-wrap"><div class="ah-bar" style="width:${Math.round((h/12)*100)}%"></div></div>
+          <span class="ah-val">${ah} Ah</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  // Table
+  const tableHtml = `
+    <div class="card cp">
+      <div class="sec-label">DEVICE DETAILS</div>
+      <table>
+        <thead><tr><th>Device</th><th>Count</th><th>W/unit</th><th>Total</th></tr></thead>
+        <tbody>
+          ${r.breakdown.map(d => `
+            <tr>
+              <td>${d.label}</td>
+              <td class="td-muted">×${d.count}</td>
+              <td class="td-muted">${d.watts}W</td>
+              <td class="td-green">${d.total}W</td>
+            </tr>
+          `).join('')}
+          <tr>
+            <td colspan="3" style="padding-top:10px;font-family:'Space Grotesk',sans-serif;font-weight:700">Total Load</td>
+            <td class="td-yellow" style="padding-top:10px">${r.totalLoad}W</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  // Chart
+  const chartHtml = `
+    <div class="card cp">
+      <div class="sec-label">DEVICE LOAD BREAKDOWN</div>
+      <canvas id="breakChart" height="200"></canvas>
+    </div>
+  `;
+
+  ra.innerHTML = `
+    <div class="results-wrap">
+      <div class="res-header">
+        <div class="res-title">⚡ Calculation Results</div>
+        <span class="badge">calc saved</span>
+      </div>
+      ${statsHtml}
+      ${ahHtml}
+      ${chartHtml}
+      ${tableHtml}
+    </div>
+  `;
+
+  // Draw chart
+  const colors = ['#4ade80','#38bdf8','#facc15','#f472b6','#a78bfa','#fb923c','#34d399','#f97316','#818cf8'];
+  const ctx = document.getElementById('breakChart').getContext('2d');
+  if (barChart) barChart.destroy();
+  barChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: r.breakdown.map(d => d.label),
+      datasets:[{
+        data: r.breakdown.map(d => d.total),
+        backgroundColor: r.breakdown.map((_,i) => colors[i%colors.length]),
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{
+        backgroundColor:'rgba(13,21,32,.95)',
+        borderColor:'rgba(74,222,128,.3)', borderWidth:1,
+        titleColor:'#64748b', bodyColor:'#4ade80',
+        callbacks:{ label: c => ` ${c.raw}W` }
+      }},
+      scales:{
+        x:{ ticks:{color:'#64748b',font:{family:'DM Sans',size:11}}, grid:{display:false} },
+        y:{ ticks:{color:'#64748b',font:{family:'JetBrains Mono',size:11},callback:v=>v+'W'}, grid:{color:'rgba(255,255,255,.05)'} }
+      }
+    }
+  });
+}
+
+// ─── Utilities ────────────────────────────────────────────────────────────────
+function resetAll() {
+  DEVICES.forEach(d => { counts[d.type]=0; updateDeviceCard(d.type); });
+  updateLiveLoad();
+  document.getElementById('capAh').value='';
+  document.getElementById('desHours').value='';
+  document.getElementById('resultArea').innerHTML=`
+    <div class="card placeholder" id="placeholder">
+      <div class="ph-icon">🔋</div>
+      <div class="ph-title">Ready to Calculate</div>
+      <div class="ph-desc">Add your devices, configure battery settings, then hit <span style="color:var(--green)">Calculate Backup</span>.</div>
+      <div class="tips">
+        <div class="tips-title">💡 TIPS</div>
+        <div class="tip">• Use presets to quickly fill common setups</div>
+        <div class="tip">• Enter your battery Ah to get exact backup hours</div>
+        <div class="tip">• ML model adjusts for aging, temperature &amp; load</div>
+        <div class="tip">• Recommendations shown for 4h, 8h &amp; 12h</div>
+      </div>
+    </div>
+  `;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  clearError();
+}
+
+function showError(msg) {
+  const b = document.getElementById('errorBox');
+  b.textContent = '⚠ ' + msg;
+  b.style.display = '';
+}
+function clearError() { document.getElementById('errorBox').style.display = 'none'; }
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+buildGrid();
+</script>
+</body>
+</html>
